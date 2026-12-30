@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>GOLI 5 — The Streets Are Our Stadium</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<main id="ui"></main>
+
+<div id="hud" hidden>
+  <div id="board"><i id="c0"></i><span id="t0"></span><b id="score">0 - 0</b><span id="t1"></span><i id="c1"></i><em id="clock">3:00</em></div>
+  <button id="quit">✕ Leave</button>
+  <div id="notice"></div>
+  <div id="who"></div>
+  <div id="prompt"></div>
+  <div class="bar" id="stamina"><i></i></div>
+  <div class="bar" id="power"><i></i></div>
+  <div id="help">WASD move · Mouse camera · Click shoot (hold for power) · Right-click pass · Q through · Shift sprint · Space tackle · Tab switch · Esc frees mouse</div>
+  <div id="touch">
+    <div id="joystick"><div id="knob"></div></div>
+    <div id="pads">
+      <button data-act="switch">Switch</button><button data-act="through">Through</button><button data-act="tackle">Tackle</button>
+      <button data-act="sprint">Sprint</button><button data-act="pass">Pass</button><button data-act="shoot">Shoot</button>
+    </div>
+  </div>
+</div>
+<noscript>GOLI 5 needs JavaScript.</noscript>
+<script src="config.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
