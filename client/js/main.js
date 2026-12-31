@@ -65,13 +65,38 @@ const net = createNet({
 });
 
 // ---------- screens ----------
+// Icons are fixed strings from this file, never user text.
+const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICONS = {
+  play: svg('<circle cx="12" cy="12" r="9"/><path d="m12 7.5 4 3-1.5 4.8h-5L8 10.500z"/><path d="M12 3v4.5M21 10.5h-5M17.5 19.500l-3-4.200M6.500 19.500l3-4.200M3 10.500h5"/>'),
+  friends: svg('<circle cx="8.5" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 6.5-6s6.500 2 6.500 6"/><path d="M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2.500.8 4 2.700 4 5.500"/>'),
+  custom: svg('<path d="M4 6h10M18 6h2M4 12h3M11 12h9M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
+  cup: svg('<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4.500 5M17 6h4c0 4-2 5-4.500 5M12 14v4M8 21h8M9 18h6"/>'),
+  board: svg('<path d="M4 20V11h4v9M10 20V4h4v16M16 20v-6h4v6M2 20h20"/>'),
+  profile: svg('<path d="m8 3-6 4 3 5 2-1v10h10V11l2 1 3-5-6-4c-1 3-7 3-8 0z"/>'),
+  settings: svg('<circle cx="12" cy="12" r="3.200"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900 7 7M17 17l2.100 2.100M19.100 4.900 17 7M7 17l-2.100 2.100"/>'),
+};
+function tile(icon, title, sub, fn, cls = '') {
+  const b = button('', fn, 'tile ' + cls);
+  b.append(el('span', { class: 'icon', innerHTML: ICONS[icon] }), el('span', { class: 'words' }, el('strong', {}, title), el('small', {}, sub)));
+  return b;
+}
 function menu() {
   net.close();
-  show('menu', el('h1', {}, 'GOLI ', el('b', {}, '5')), el('p', { class: 'tag' }, 'The Streets Are Our Stadium.'),
-    !SOLO && button('Play Now', quickMatch, 'primary'), !SOLO && button('Play With Friends', friends),
-    el('div', { class: 'grid' }, button('Practice', () => setupScreen('Practice'), SOLO ? 'primary' : ''), button('Custom Match', () => setupScreen('Custom Match', true)),
-      button('Tournaments', tournament), !SOLO && button('Leaderboard', () => askBoard('all')), button('Profile', profileScreen), button('Settings', settingsScreen)),
-    SOLO && el('p', { class: 'dim' }, 'Offline preview: you against the AI. Online play needs the GOLI 5 server.'));
+  const chip = el('div', { class: 'chip' }, el('i', {}, String(profile.number)), el('span', {}, el('strong', {}, profile.name), el('small', {}, profile.kit.name)));
+  chip.firstChild.style.background = `linear-gradient(135deg, ${profile.kit.c1} 55%, ${profile.kit.c2} 55%)`;
+  show('menu',
+    el('header', { class: 'hero' }, el('div', { class: 'ball', innerHTML: ICONS.play }), el('h1', {}, 'GOLI', el('b', {}, '5')), el('p', { class: 'tag' }, 'The Streets Are Our Stadium'), chip),
+    el('nav', { class: 'tiles' },
+      !SOLO && tile('play', 'Play Now', 'Online match', quickMatch, 'main'),
+      !SOLO && tile('friends', 'Play With Friends', 'Room code', friends, 'blue'),
+      tile('play', SOLO ? 'Play Now' : 'Practice', '5v5 against the AI', () => setupScreen(SOLO ? 'Play Now' : 'Practice'), SOLO ? 'main' : ''),
+      tile('cup', 'Goli Cup', 'Win three in a row', tournament, 'gold'),
+      tile('custom', 'Custom Match', 'Your rules', () => setupScreen('Custom Match', true), 'blue'),
+      tile('profile', 'My Team', 'Kit and player', profileScreen, 'red'),
+      !SOLO && tile('board', 'Leaderboard', 'Top players', () => askBoard('all')),
+      tile('settings', 'Settings', 'Graphics, sound', settingsScreen, 'grey')));
+  ui.firstChild.classList.add('home');
 }
 const back = () => button('Back', menu);
 function message(title, text) { show('message', el('h2', {}, title), el('p', { class: 'dim' }, text), back()); }
