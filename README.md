@@ -70,6 +70,7 @@ The 3D pitches are rendered on CI by pushing to the `preview` branch (screenshot
   by your ping plus about 100 ms; kits follow the first player on each side.
 
 ## Android APK
-GitHub Actions (`.github/workflows/apk.yml`) builds an offline APK on every push to `main` and attaches it to a release.
+To publish an app update, change `VERSION` and push to `main`: GitHub Actions builds the APK and attaches it to a release.
+The installed app checks the latest release when it opens, and offers to download and install it.
 Matches and the cup work offline; co-op connects to your server.
 It is a debug build: remove the old app before installing a newer one.

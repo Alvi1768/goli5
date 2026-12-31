@@ -1,0 +1,12 @@
+# GitHub deletes a cache that is unused for 7 days. Losing the signing key would break in-app updates.
+name: Keep signing key
+on:
+  schedule:
+    - cron: '17 3 */3 * *'
+  workflow_dispatch:
+jobs:
+  touch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        with: { path: signing/debug.keystore, key: signing-key-v2, fail-on-cache-miss: true }

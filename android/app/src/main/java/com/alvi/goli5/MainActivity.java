@@ -15,6 +15,7 @@ import java.io.IOException;
 public class MainActivity extends Activity {
     private static final String HOST = "goli5.local";
     private WebView web;
+    private Updater updater;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -42,6 +43,8 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         web.loadUrl("https://" + HOST + "/index.html");
+        updater = new Updater(this);
+        updater.check();
     }
 
     @Override
@@ -53,5 +56,6 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onPause() { super.onPause(); web.onPause(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); updater.resume(); }
+    @Override protected void onDestroy() { updater.close(); super.onDestroy(); }
 }

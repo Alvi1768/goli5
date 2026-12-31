@@ -2,6 +2,7 @@ name: Build APK
 on:
   push:
     branches: [main]
+    paths: [VERSION] # a new app version goes out only when this file changes
   workflow_dispatch:
 permissions:
   contents: write
@@ -31,4 +32,4 @@ jobs:
       - name: Publish the APK as a release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "apk-$GITHUB_RUN_NUMBER" goli5.apk --title "GOLI 5 build $GITHUB_RUN_NUMBER" --notes "Offline build (practice, custom match, cup)." --latest
+        run: gh release create "apk-$GITHUB_RUN_NUMBER" goli5.apk --title "GOLI 5 build $GITHUB_RUN_NUMBER" --notes "$(cat VERSION)" --latest
