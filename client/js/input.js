@@ -1,42 +1,31 @@
-// Keyboard, mouse and touch, turned into one camera-relative input per frame.
+// Keyboard, mouse and touch. The camera is fixed side-on, so directions are screen directions.
 export function createInput(canvas, ui) {
-  const keys = new Set(); let actions = [], charge = null, touchSprint = false, mouseDown = false, noLock = false;
+  const keys = new Set(); let actions = [], charge = null, touchSprint = false;
   const stick = { x: 0, y: 0, id: null };
-  const state = { yaw: 0, sensitivity: 1, dist: 9, enabled: false };
+  const state = { dist: 9, enabled: false };
   const startCharge = () => { if (charge === null) charge = performance.now(); };
   const power = () => (charge === null ? 0 : Math.min(1, 0.2 + (performance.now() - charge) / 900));
   const endCharge = () => { if (charge !== null) actions.push({ t: 'shoot', power: power() }); charge = null; };
   const act = t => actions.push({ t });
+  const KEYS = { KeyQ: 'through', Space: 'tackle', Tab: 'switch', KeyE: 'call' };
 
   addEventListener('keydown', e => {
     if (!state.enabled) return;
     if (['Tab', 'Space'].includes(e.code)) e.preventDefault();
     if (e.repeat) return;
     keys.add(e.code);
-    if (e.code === 'KeyQ') act('through');
-    if (e.code === 'Space') act('tackle');
-    if (e.code === 'Tab') act('switch');
+    if (KEYS[e.code]) act(KEYS[e.code]);
   });
   addEventListener('keyup', e => keys.delete(e.code));
-  addEventListener('blur', () => { keys.clear(); charge = null; mouseDown = false; });
-  document.addEventListener('pointerlockerror', () => { noLock = true; });
+  addEventListener('blur', () => { keys.clear(); charge = null; });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
-  canvas.addEventListener('mousedown', e => {
-    if (!state.enabled || e.sourceCapabilities?.firesTouchEvents) return;
-    mouseDown = true;
-    if (!document.pointerLockElement && !noLock && canvas.requestPointerLock) { Promise.resolve(canvas.requestPointerLock()).catch(() => { noLock = true; }); return; }
+  canvas.addEventListener('pointerdown', e => {
+    if (!state.enabled || e.pointerType !== 'mouse') return;
     if (e.button === 0) startCharge();
     if (e.button === 2) act('pass');
   });
-  addEventListener('mouseup', e => { mouseDown = false; if (e.button === 0) endCharge(); });
-  addEventListener('mousemove', e => { if (state.enabled && (document.pointerLockElement || mouseDown)) state.yaw += e.movementX * 0.003 * state.sensitivity; });
+  addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 0) endCharge(); });
   addEventListener('wheel', e => { if (state.enabled) state.dist = Math.max(5, Math.min(18, state.dist + Math.sign(e.deltaY))); }, { passive: true });
-
-  // swipe on the pitch turns the camera
-  let swipe = null;
-  canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !swipe) { swipe = { id: e.pointerId, x: e.clientX }; e.preventDefault(); } });
-  canvas.addEventListener('pointermove', e => { if (swipe?.id === e.pointerId) { state.yaw += (e.clientX - swipe.x) * 0.008 * state.sensitivity; swipe.x = e.clientX; } });
-  for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, e => { if (swipe?.id === e.pointerId) swipe = null; });
 
   const { joystick, knob, buttons } = ui;
   const moveStick = e => {
@@ -50,12 +39,12 @@ export function createInput(canvas, ui) {
   const drop = () => { stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; };
   joystick.addEventListener('pointerup', drop); joystick.addEventListener('pointercancel', drop);
   for (const b of buttons) {
-    const t = b.dataset.act;
+    let held = null; // a button's job can change mid-press, so remember what was pressed
     b.addEventListener('pointerdown', e => {
-      e.preventDefault(); b.setPointerCapture(e.pointerId);
-      if (t === 'shoot') startCharge(); else if (t === 'sprint') touchSprint = true; else act(t);
+      e.preventDefault(); b.setPointerCapture(e.pointerId); held = b.dataset.act;
+      if (held === 'shoot') startCharge(); else if (held === 'sprint') touchSprint = true; else if (held) act(held);
     });
-    const up = () => { if (t === 'shoot') endCharge(); if (t === 'sprint') touchSprint = false; };
+    const up = () => { if (held === 'shoot') endCharge(); if (held === 'sprint') touchSprint = false; held = null; };
     b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
   }
 
@@ -64,9 +53,10 @@ export function createInput(canvas, ui) {
     reset() { keys.clear(); actions = []; charge = null; touchSprint = false; drop(); },
     read() {
       const k = c => (keys.has(c) ? 1 : 0);
-      const f = k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') - stick.y, s = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft') + stick.x;
-      const c = Math.cos(state.yaw), n = Math.sin(state.yaw);
-      return { mx: c * f - n * s, mz: n * f + c * s, aim: state.yaw, sprint: touchSprint || keys.has('ShiftLeft') || keys.has('ShiftRight'), actions: actions.splice(0) };
+      const mx = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft') + stick.x;
+      const mz = k('KeyS') + k('ArrowDown') - k('KeyW') - k('ArrowUp') + stick.y;
+      const aim = Math.hypot(mx, mz) > 0.2 ? Math.atan2(mz, mx) : null;
+      return { mx, mz, aim, sprint: touchSprint || keys.has('ShiftLeft') || keys.has('ShiftRight'), actions: actions.splice(0) };
     },
   };
 }

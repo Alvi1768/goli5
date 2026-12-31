@@ -20,7 +20,7 @@ export function createNet({ profile, onMessage, onStatus }) {
       if (e.code === 4000) wanted = false;
       if (!wanted) return;
       onStatus('offline');
-      if (retry < 8) timer = setTimeout(open, Math.min(8000, 500 * 2 ** retry++)); else { wanted = false; queue = []; onStatus('failed'); }
+      if (retry < 14) /* free hosts can take a minute to wake */ timer = setTimeout(open, Math.min(8000, 500 * 2 ** retry++)); else { wanted = false; queue = []; onStatus('failed'); }
     };
   }
   return {

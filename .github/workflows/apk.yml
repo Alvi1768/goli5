@@ -16,6 +16,8 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
+      - uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: debug-keystore-v1 }
       - run: npm install
       - run: npm test
       - run: node scripts/build-solo.js && node scripts/android-assets.js

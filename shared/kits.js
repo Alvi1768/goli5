@@ -24,3 +24,4 @@ export function awayKit(home, away) { // swap in a contrasting kit when the two 
   const clash = k => Math.hypot(...rgb(k.c1).map((v, i) => v - rgb(home.c1)[i])) < 110;
   return clash(away) ? { ...away, ...(DEFAULT_KITS.find(k => !clash(k)) || DEFAULT_KITS[1]), name: away.name === home.name ? DEFAULT_KITS[1].name : away.name } : away;
 }
+export const CURSOR_COLORS = ['#2f8bff', '#ff3d4f', '#ffd21f', '#39e27d', '#c36bff', '#ff9330', '#35e0e0', '#ff6fb5', '#b8d94a', '#ffffff'];

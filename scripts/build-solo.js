@@ -15,11 +15,11 @@ const render = wrap('client/js/render.js');
 const main = read('client/js/main.js').replace(/^import .*$/gm, '').replace("await import('./render.js')", 'await loadRender()');
 
 const script = [
-  mod('__sim', 'shared/sim.js'), mod('__kits', 'shared/kits.js'), mod('audio', 'client/js/audio.js'), mod('__input', 'client/js/input.js'),
+  mod('__sim', 'shared/sim.js'), mod('__kits', 'shared/kits.js'), mod('audio', 'client/js/audio.js'), mod('__input', 'client/js/input.js'), mod('__net', 'client/js/net.js'),
   `const { createMatch, step, snapshot, switchTarget, followPass, DT, FIELD } = __sim;
-const { MAPS, DEFAULT_KITS, BOT_NAMES, PATTERNS, ACCESSORIES, cleanProfile, awayKit } = __kits;
+const { MAPS, DEFAULT_KITS, BOT_NAMES, PATTERNS, ACCESSORIES, cleanProfile, awayKit, CURSOR_COLORS } = __kits;
 const { createInput } = __input;
-const createNet = () => ({ send() {}, close() {} });
+const { createNet } = __net;
 async function loadRender() {
 const THREE = await import('${THREE}');
 ${render.code}

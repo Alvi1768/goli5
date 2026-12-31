@@ -26,7 +26,7 @@ export function createServer({ dataDir = process.env.DATA_DIR || path.join(root,
   // Set ALLOWED_ORIGINS when the client is hosted on a different domain from this server.
   const allowed = origins ? origins.split(',') : null;
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048,
-    verifyClient: ({ origin, req }) => !origin || (allowed ? allowed.includes(origin) : new URL(origin).host === req.headers.host) });
+    verifyClient: ({ origin, req }) => !origin || origin === 'https://goli5.local' || (allowed ? allowed.includes(origin) : new URL(origin).host === req.headers.host) });
 
   wss.on('connection', ws => {
     const client = { ws, id: null, profile: null, room: null, member: null };

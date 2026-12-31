@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FIELD } from '/shared/sim.js';
+import { CURSOR_COLORS } from '/shared/kits.js';
 
 const { hl, hw, goalHW, goalH, goalDepth, ballR } = FIELD;
 const QUALITY = {
@@ -31,7 +32,7 @@ export function createRenderer(canvas, quality) {
   renderer.shadowMap.enabled = q.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 300);
   const camPos = new THREE.Vector3(), look = new THREE.Vector3();
-  let scene, ball, players = [], ring, crowd, spectators = [], cheer = 0, first = true, t = 0, lastBall = null;
+  let scene, ball, players = [], markers = new Map(), callMarks = [], crowd, spectators = [], cheer = 0, first = true, t = 0, lastBall = null;
 
   const mats = new Map();
   const mat = color => { if (!mats.has(color)) mats.set(color, new THREE.MeshLambertMaterial({ color })); return mats.get(color); };
@@ -82,7 +83,8 @@ export function createRenderer(canvas, quality) {
   }
   function wall(color, height, map) {
     const m = map ? new THREE.MeshLambertMaterial({ map }) : color;
-    for (const s of [-1, 1]) { box(hl * 2 + 8, height, 0.3, m, 0, height / 2, s * (hw + 2.6)); box(0.3, height, hw * 2 + 5.2, m, s * (hl + 4), height / 2, 0); }
+    box(hl * 2 + 8, height, 0.3, m, 0, height / 2, -(hw + 2.6));
+    for (const s of [-1, 1]) box(0.3, height, hw * 2 + 5.2, m, s * (hl + 4), height / 2, 0);
   }
 
   const scenery = {
@@ -92,14 +94,14 @@ export function createRenderer(canvas, quality) {
         for (let y = 0; y < h; y += 16) for (let x = (y / 16 % 2) * -16; x < w; x += 32) g.fillRect(x + 1, y + 1, 30, 14);
       }, [18, 1]));
       const colors = [0xc97b63, 0x8fb8ad, 0xe3c16f, 0xb3a1c9, 0x9ab77a, 0xd8d2c4];
-      for (let i = 0; i < 9; i++) for (const s of [-1, 1]) building(-28 + i * 7, s * (hw + 8), 6.4, 6 + ((i * 7 + s + 5) % 5) * 1.5, 6, colors[(i + s + 7) % 6]);
-      for (const x of [-18, -6, 6, 18]) for (const s of [-1, 1]) { cyl(0.12, 8, 0x555555, x, 4, s * (hw + 3.4)); box(0.1, 0.1, 1.4, 0x444444, x, 7.6, s * (hw + 3.4)); }
-      for (const s of [-1, 1]) box(48, 0.04, 0.04, 0x222222, 0, 7.6, s * (hw + 3.4));
+      for (let i = 0; i < 9; i++) for (const s of [-1]) building(-28 + i * 7, s * (hw + 8), 6.4, 6 + ((i * 7 + s + 5) % 5) * 1.5, 6, colors[(i + s + 7) % 6]);
+      for (const x of [-18, -6, 6, 18]) for (const s of [-1]) { cyl(0.12, 8, 0x555555, x, 4, s * (hw + 3.4)); box(0.1, 0.1, 1.4, 0x444444, x, 7.6, s * (hw + 3.4)); }
+      box(48, 0.04, 0.04, 0x222222, 0, 7.6, -(hw + 3.4));
     },
     village() {
       const paddy = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#86b83f'; g.fillRect(0, 0, w, h); g.fillStyle = '#c7d455'; for (let y = 4; y < h; y += 10) for (let x = 3; x < w; x += 7) g.fillRect(x, y, 2, 6); }, [14, 8]);
       for (const s of [-1, 1]) { const p = mesh(new THREE.PlaneGeometry(90, 34), new THREE.MeshLambertMaterial({ map: paddy }), 0, 0.01, s * (hw + 24)); p.rotation.x = -Math.PI / 2; }
-      for (let i = 0; i < 14; i++) tree(-32 + i * 5, (i % 2 ? 1 : -1) * (hw + 5 + (i % 3)), 1 + (i % 3) * 0.2);
+      for (let i = 0; i < 14; i++) tree(-32 + i * 5, -(hw + 5 + (i % 3) + (i % 2) * 3), 1 + (i % 3) * 0.2);
       for (const [x, z] of [[-30, -8], [-31, 7], [30, -5], [31, 10]]) building(x, z, 5, 2.8, 5, 0xcaa472, 0x8a4b32);
     },
     school() {
@@ -107,12 +109,12 @@ export function createRenderer(canvas, quality) {
       building(0, -(hw + 9), 34, 7, 6, 0xf0d9a0, null); box(36, 0.5, 7, 0xa0442f, 0, 7.2, -(hw + 9));
       building(31, 0, 6, 4.5, 18, 0xf0d9a0, null);
       cyl(0.08, 7, 0x999999, 0, 3.5, -(hw + 4)); box(2, 1.2, 0.05, 0x006a4e, 1.05, 6.3, -(hw + 4)); cyl(0.36, 0.08, 0xf42a41, 0.95, 6.3, -(hw + 4)).rotation.x = Math.PI / 2;
-      for (const x of [-26, 26]) tree(x, hw + 6, 1.3);
+      for (const x of [-26, 26]) tree(x, -(hw + 6), 1.3);
     },
     club() {
       wall(0x14503a, 0.9);
-      for (const s of [-1, 1]) for (let r = 0; r < 3; r++) box(36, 0.5 + r * 0.6, 1.2, r % 2 ? 0x3d4450 : 0x2f3540, 0, (0.5 + r * 0.6) / 2, s * (hw + 4 + r * 1.2));
-      for (const x of [-24, 24]) for (const z of [-17, 17]) { cyl(0.18, 12, 0x777777, x, 6, z); mesh(new THREE.BoxGeometry(2, 1, 0.4), new THREE.MeshBasicMaterial({ color: 0xfffbe6 }), x, 12, z).lookAt(0, 0, 0); }
+      for (let r = 0; r < 3; r++) box(36, 0.5 + r * 0.6, 1.2, r % 2 ? 0x3d4450 : 0x2f3540, 0, (0.5 + r * 0.6) / 2, -(hw + 4 + r * 1.2));
+      for (const x of [-24, 24]) for (const z of [-17]) { cyl(0.18, 12, 0x777777, x, 6, z); mesh(new THREE.BoxGeometry(2, 1, 0.4), new THREE.MeshBasicMaterial({ color: 0xfffbe6 }), x, 12, z).lookAt(0, 0, 0); }
     },
   };
 
@@ -121,7 +123,7 @@ export function createRenderer(canvas, quality) {
     const colors = [0xe5533d, 0x2a9d8f, 0xf4a261, 0x457b9d, 0xffffff, 0x8e44ad], c = new THREE.Color();
     spectators = [];
     for (let i = 0; i < n; i++) {
-      const s = i % 2 ? 1 : -1, row = map === 'club' ? i % 3 : (i % 4 < 2 ? 0 : 1);
+      const s = -1, row = map === 'club' ? i % 3 : (i % 4 < 2 ? 0 : 1);
       spectators.push({ x: -17 + (i * 7.31) % 34, z: s * (hw + (map === 'club' ? 4 + row * 1.2 : 1.3 + row * 0.6)), y: map === 'club' ? 0.5 + row * 0.6 : 0, phase: i * 1.7 });
       body.setColorAt(i, c.setHex(colors[i % colors.length]));
     }
@@ -175,10 +177,18 @@ export function createRenderer(canvas, quality) {
     if (info.accessory === 'headband') cyl(0.225, 0.07, 0xffffff, 0, 1.79, 0, body);
     if (info.accessory === 'armband') cyl(0.1, 0.1, 0xffd23f, 0, -0.18, 0, arms[0]);
     if (info.accessory === 'cap') { cyl(0.23, 0.12, 0xd62828, 0, 1.89, 0, body); box(0.2, 0.04, 0.24, 0xd62828, 0.24, 1.85, 0, body); }
-    const tag = info.bot ? null : label(info.name, '#ffffff');
-    if (tag) root.add(tag);
-    scene.add(root);
-    return { root, body, legs, arms, tag, run: 0 };
+        scene.add(root);
+    return { root, body, legs, arms, run: 0 };
+  }
+
+  // One cursor per human: coloured ring, arrow and name, like a console co-op game.
+  function makeMarker(colorIndex, name) {
+    const color = CURSOR_COLORS[colorIndex % CURSOR_COLORS.length], g = new THREE.Group();
+    const m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+    const r = mesh(new THREE.RingGeometry(0.62, 0.8, 28), m, 0, 0.03, 0, g); r.rotation.x = -Math.PI / 2;
+    const arrow = mesh(new THREE.ConeGeometry(0.22, 0.34, 3), m, 0, 2.35, 0, g); arrow.rotation.x = Math.PI;
+    const tag = label(name, color); tag.position.y = 2.85; g.add(tag);
+    g.visible = false; scene.add(g); return g;
   }
 
   function dispose() {
@@ -191,12 +201,12 @@ export function createRenderer(canvas, quality) {
 
   function resize() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 75 : 60; camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 62 : 34; camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize);
 
   return {
-    setMatch({ settings, kits, players: info }) {
+    setMatch({ settings, kits, players: info, humans = [] }) {
       dispose();
       const theme = THEMES[settings.map] || THEMES.goli;
       scene = new THREE.Scene(); scene.background = new THREE.Color(theme.sky); scene.fog = new THREE.Fog(theme.sky, 55, 130);
@@ -210,11 +220,12 @@ export function createRenderer(canvas, quality) {
         g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#151515';
         for (let i = 0; i < 10; i++) { g.beginPath(); g.arc(i * 26 % w + 6, i % 2 ? 18 : 46, 7, 0, 7); g.fill(); }
       }) }), 0, ballR, 0, scene, true);
-      ring = mesh(new THREE.RingGeometry(0.55, 0.72, 24), new THREE.MeshBasicMaterial({ color: 0x35f28a, side: THREE.DoubleSide }), 0, 0.03, 0); ring.rotation.x = -Math.PI / 2;
+      markers = new Map(humans.map(h => [h.color, makeMarker(h.color, h.name)]));
+      callMarks = Array.from({ length: 2 }, () => { const s = label('PASS!', '#ffd21f'); s.visible = false; scene.add(s); return s; });
       first = true; lastBall = null; cheer = 0; resize();
     },
     celebrate() { cheer = 3.5; },
-    render(view, you, yaw, dist, dt) {
+    render(view, you, dist, dt) {
       t += dt; cheer -= dt;
       view.p.forEach(([x, z, dir, speed, anim, , diveZ], i) => {
         const m = players[i]; m.root.position.set(x, 0, z); m.root.rotation.y = -dir;
@@ -229,18 +240,24 @@ export function createRenderer(canvas, quality) {
         if (anim === 4) m.body.rotation.z = -0.9;                                                                // tackled
         if (view.phase === 'goal' && view.scoringTeam === (i < 5 ? 0 : 1)) { m.body.position.y = Math.abs(Math.sin(t * 7 + i)) * 0.5; m.arms[0].rotation.x = -2.6; m.arms[1].rotation.x = 2.6; }
       });
-      for (const [home, now] of view.tags || []) if (players[home].tag) players[now].root.add(players[home].tag);
+      for (const g of markers.values()) g.visible = false;
+      for (const [slot, color, online] of view.cursors || []) {
+        const g = markers.get(color); if (!g || !online) continue;
+        g.visible = true; g.position.set(view.p[slot][0], 0, view.p[slot][1]);
+      }
+      callMarks.forEach((s, i) => { const slot = view.calls?.[i]; s.visible = slot !== undefined; if (s.visible) s.position.set(view.p[slot][0], 3.4, view.p[slot][1]); });
       const [bx, by, bz] = view.ball;
       ball.position.set(bx, by, bz);
       if (lastBall) { ball.rotation.z -= (bx - lastBall[0]) / ballR; ball.rotation.x += (bz - lastBall[1]) / ballR; }
       lastBall = [bx, bz];
       animateCrowd();
-      const me = view.p[you];
-      ring.position.set(me[0], 0.03, me[1]);
-      const c = Math.cos(yaw), s = Math.sin(yaw);
-      const want = new THREE.Vector3(me[0] - c * dist, 1.5 + dist * 0.42, me[1] - s * dist);
-      const aim = new THREE.Vector3(me[0] + c * 4, 0.8, me[1] + s * 4);
-      const k = first ? 1 : 1 - Math.exp(-12 * dt); first = false;
+      // Broadcast camera: fixed on the side line, sliding with play.
+      const me = view.p[you], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      const narrow = camera.aspect < 1, reach = narrow ? 4 : 11;
+      const fx = clamp(clamp(bx * 0.75 + me[0] * 0.25, me[0] - reach, me[0] + reach), -14, 14), fz = bz * 0.6 + me[1] * 0.4;
+      const d = 15 + dist * 0.9;
+      const want = new THREE.Vector3(fx, d * 0.62, d * 0.8 + fz * 0.3), aim = new THREE.Vector3(fx, 0, fz * 0.45);
+      const k = first ? 1 : 1 - Math.exp(-5 * dt); first = false;
       camPos.lerp(want, k); look.lerp(aim, k);
       camera.position.copy(camPos); camera.lookAt(look);
       renderer.render(scene, camera);

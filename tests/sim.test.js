@@ -34,6 +34,12 @@ test('human input moves the controlled player', () => {
   const m = openPlay(); const p = m.players[1]; p.x = 0; p.z = 0;
   run(m, 1, { 1: { mx: 0, mz: -1, sprint: true } }); assert(p.z < -5); assert(p.stamina < 1);
 });
+test('AI holder passes to the teammate who calls', () => {
+  const m = openPlay(), a = m.players[1], c = m.players[3];
+  a.x = -6; a.z = 0; c.x = 4; c.z = 5; a.noPick = c.noPick = 0; m.owner = 1; a.think = 9; Object.assign(m.ball, { x: -5.3, z: 0 });
+  step(m, { 3: { actions: [{ t: 'call' }] } }); step(m, { 3: {} });
+  assert.equal(m.receiver, 3); run(m, 1.2, { 3: {} }); assert.equal(m.owner, 3);
+});
 for (const difficulty of ['easy', 'normal', 'hard']) {
   test(`full AI match, ${difficulty}: ends, stays finite, plays football`, () => {
     let goals = 0, shots = 0, passes = 0, done = 0, saves = 0, tackles = 0;

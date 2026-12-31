@@ -18,7 +18,7 @@ export function createMatch({ duration = 180, difficulty = 'normal', goldenGoal 
     time: duration, score: [0, 0], phase: 'kickoff', phaseT: 1.2, owner: -1, lastTouch: -1, prevTouch: -1,
     ball: { x: 0, y: FIELD.ballR, z: 0, vx: 0, vy: 0, vz: 0 }, players: [], events: [], taker: -1, kickoffTeam: 0,
     stats: [0, 1].map(() => ({ shots: 0, onTarget: 0, passes: 0, completed: 0, tackles: 0, saves: 0, possession: 0 })),
-    passFrom: -1, receiver: -1, golden: false,
+    passFrom: -1, receiver: -1, golden: false, calls: [null, null],
   };
   for (let i = 0; i < 10; i++) {
     m.players.push({ i, team: i < 5 ? 0 : 1, role: i % 5, x: 0, z: 0, vx: 0, vz: 0, dir: 0, stamina: 1, noPick: 0,
@@ -86,12 +86,9 @@ function release(m, p, vx, vy, vz) {
 export function shoot(m, p, power, aim) {
   if (m.owner !== p.i) return false;
   power = clamp(power, 0, 1);
-  const d = attackDir(p.team), gx = FIELD.hl * d, cx = Math.cos(aim), cz = Math.sin(aim);
+  const d = attackDir(p.team), gx = FIELD.hl * d;
   let a = aim;
-  if (cx * d > 0.25) { // light aim assist: aiming near the goal snaps inside the posts
-    const zAt = p.z + cz / cx * (gx - p.x);
-    if (Math.abs(zAt) < FIELD.goalHW + 3) a = Math.atan2(clamp(zAt, -FIELD.goalHW + 0.4, FIELD.goalHW - 0.4) - p.z, gx - p.x);
-  }
+  if (p.x * d > -4 && Math.cos(aim) * d > -0.5) a = Math.atan2(Math.sin(aim) * (FIELD.goalHW - 0.4) - p.z, gx - p.x);
   a += (rnd(m) - 0.5) * 0.1 * power;
   const speed = 12 + 17 * power, b = m.ball;
   const vx = Math.cos(a) * speed, vz = Math.sin(a) * speed;
@@ -102,10 +99,10 @@ export function shoot(m, p, power, aim) {
   return true;
 }
 
-export function pass(m, p, aim, through = false) {
+export function pass(m, p, aim, through = false, target = null) {
   if (m.owner !== p.i) return false;
-  let best = null, bs = -1e9;
-  for (const q of m.players) {
+  let best = target, bs = -1e9;
+  if (!target) for (const q of m.players) {
     if (q.team !== p.team || q === p) continue;
     const dx = q.x - p.x, dz = q.z - p.z, dist = hyp(dx, dz) || 1;
     const align = (dx * Math.cos(aim) + dz * Math.sin(aim)) / dist;
@@ -120,6 +117,13 @@ export function pass(m, p, aim, through = false) {
   m.stats[p.team].passes++;
   release(m, p, dx / dist * speed, dist > 14 ? 3.5 : 0.6, dz / dist * speed);
   m.passFrom = p.i; m.receiver = best.i;
+  return true;
+}
+
+// A teammate without the ball asks for it. AI holders obey; humans see the marker.
+export function callForBall(m, p) {
+  if (m.owner < 0 || m.owner === p.i || m.players[m.owner].team !== p.team) return false;
+  m.calls[p.team] = { by: p.i, t: 1.5 };
   return true;
 }
 
@@ -151,6 +155,7 @@ export function applyInput(m, i, input, dt = DT) {
     else if (a.t === 'pass') pass(m, p, aim);
     else if (a.t === 'through') pass(m, p, aim, true);
     else if (a.t === 'tackle') tackle(m, p);
+    else if (a.t === 'call') callForBall(m, p);
   }
 }
 
@@ -226,6 +231,8 @@ function think(m, p, dt, order) {
   p.think -= dt;
   if (m.owner === p.i) {
     p.hold += dt;
+    const call = m.calls[p.team];
+    if (call && call.by !== p.i && (m.phase === 'play' || m.phaseT <= 0)) { m.calls[p.team] = null; return void pass(m, p, p.dir, false, m.players[call.by]); }
     let near = 9;
     for (const q of m.players) if (q.team !== p.team) near = Math.min(near, hyp(q.x - p.x, q.z - p.z));
     const goalDist = hyp(gx - p.x, p.z);
@@ -410,6 +417,7 @@ export function step(m, inputs = {}, dt = DT) {
     m.time = Math.max(0, m.time - dt);
     if (m.owner >= 0) m.stats[m.players[m.owner].team].possession += dt;
   }
+  for (let t = 0; t < 2; t++) if (m.calls[t] && (m.calls[t].t -= dt) <= 0) m.calls[t] = null;
   const order = chasers(m);
   for (const p of m.players) {
     if (p.human) applyInput(m, p.i, inputs[p.i], dt); else think(m, p, dt, order);
@@ -440,16 +448,16 @@ const r = v => Math.round(v * 100) / 100;
 export function snapshot(m) {
   const b = m.ball;
   return {
-    time: r(m.time), score: m.score, phase: m.phase, owner: m.owner, golden: m.golden, taker: m.taker,
+    time: r(m.time), score: m.score, phase: m.phase, owner: m.owner, golden: m.golden, taker: m.taker, calls: m.calls.filter(Boolean).map(c => c.by),
     ball: [r(b.x), r(b.y), r(b.z)],
     p: m.players.map(p => [r(p.x), r(p.z), r(p.dir), r(hyp(p.vx, p.vz)), p.tackleT > 0 ? 1 : p.diveT > 0 ? 2 : p.kickT > 0 ? 3 : p.stunT > 0 ? 4 : 0, r(p.stamina), p.diveZ]),
   };
 }
 
 // Control follows your own pass to the receiver, unless a human or the keeper is already there.
-export function followPass(m, slot) {
+export function followPass(m, slot, taken = []) {
   const r = m.receiver;
   if (m.passFrom !== slot || r < 0) return slot;
   const q = m.players[r];
-  return !q.human && q.role !== 0 && q.team === m.players[slot].team ? r : slot;
+  return !q.human && !taken.includes(r) && q.role !== 0 && q.team === m.players[slot].team ? r : slot;
 }

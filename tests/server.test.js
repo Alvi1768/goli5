@@ -25,7 +25,7 @@ const ok = n => console.log('ok -', n);
 const a = await connect('Asha'), b = await connect('<b>Babu</b>');
 a.send({ type: 'create', settings: { map: 'village', duration: 9, difficulty: 'hard' } });
 const room = await a.next('room');
-assert.match(room.code, /^[A-Z2-9]{5}$/); assert.deepEqual(room.settings, { map: 'village', duration: 180, difficulty: 'hard' });
+assert.match(room.code, /^[A-Z2-9]{5}$/); assert.deepEqual(room.settings, { map: 'village', duration: 180, difficulty: 'hard', size: 3, opponent: 'friends' });
 b.send({ type: 'join', code: 'ZZZZZ' }); await b.next('error');
 b.send({ type: 'join', code: room.code.toLowerCase() });
 const joined = await b.next('room');
@@ -62,6 +62,23 @@ const q1 = await connect('Q1'), q2 = await connect('Q2');
 q1.send({ type: 'quick' }); q2.send({ type: 'quick' });
 const [m1, m2] = [await q1.next('start'), await q2.next('start')];
 assert.equal(m1.code, m2.code); ok('quick match pairs players and starts');
+
+const h = await connect('Host'), pal = await connect('Mate'), extra = await connect('Extra');
+h.send({ type: 'create', settings: { size: 2, opponent: 'ai' } });
+const cr = await h.next('room'); pal.send({ type: 'join', code: cr.code });
+assert.deepEqual((await pal.next('room')).members.map(x => x.team), [0, 0]);
+extra.send({ type: 'join', code: cr.code }); await extra.next('error');
+h.send({ type: 'start' });
+const hs = await h.next('start'), ms = await pal.next('start');
+assert.deepEqual([hs.you, ms.you], [4, 3]); assert.notEqual(hs.color, ms.color); ok('2v2 co-op puts both friends on one team, and no third');
+const coop = app.rooms.rooms.get(cr.code), mm = coop.match;
+pal.log.length = 0;
+mm.phase = 'play'; mm.taker = -1; mm.owner = 1; mm.players[1].think = 9; mm.players.forEach((q, i) => { q.x = -8 + i; q.z = 11; }); Object.assign(mm.players[1], { x: -6, z: 0 }); Object.assign(mm.players[3], { x: 4, z: 5 }); Object.assign(mm.ball, { x: -5.3, z: 0, vx: 0, vz: 0 });
+pal.send({ type: 'input', actions: [{ t: 'call' }] });
+const seen = []; for (let i = 0; i < 40; i++) { await sleep(10); seen.push([mm.phase, mm.owner, mm.passFrom, mm.receiver, coop.members.map(x => x.slot).join('.')].join(' ')); if (mm.receiver === 3 || mm.owner === 3) break; }
+assert(mm.receiver === 3 || mm.owner === 3, seen.join(' | ')); ok('a call for the ball reaches the server');
+for (let i = 0; i < 8; i++) { h.send({ type: 'input', actions: [{ t: 'switch' }] }); pal.send({ type: 'input', actions: [{ t: 'switch' }] }); await sleep(25); assert.notEqual(coop.members[0].slot, coop.members[1].slot); }
+ok('teammates can never control the same player');
 
 const spam = await connect('Spam'); const closed = new Promise(r => spam.ws.on('close', r));
 for (let i = 0; i < 400; i++) spam.send({ type: 'leaderboard' });

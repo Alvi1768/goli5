@@ -1,5 +1,5 @@
 import { createMatch, step, snapshot, switchTarget, followPass, DT } from '/shared/sim.js';
-import { MAPS, DEFAULT_KITS, BOT_NAMES, PATTERNS, ACCESSORIES, cleanProfile, awayKit } from '/shared/kits.js';
+import { MAPS, DEFAULT_KITS, BOT_NAMES, PATTERNS, ACCESSORIES, cleanProfile, awayKit, CURSOR_COLORS } from '/shared/kits.js';
 import { createNet } from './net.js';
 import { createInput } from './input.js';
 import * as audio from './audio.js';
@@ -10,13 +10,17 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem('goli.' + 
 const save = (k, v) => { try { localStorage.setItem('goli.' + k, JSON.stringify(v)); } catch {} };
 
 let profile = cleanProfile(load('profile', { name: 'Player' + Math.floor(Math.random() * 900 + 100) }));
-const settings = { quality: matchMedia('(pointer: coarse)').matches ? 'low' : 'high', volume: 0.7, dist: 9, sensitivity: 1, ...load('settings', {}) };
+const settings = { quality: matchMedia('(pointer: coarse)').matches ? 'low' : 'high', volume: 0.7, dist: 9, server: '', ...load('settings', {}) };
 const setup = { map: 'goli', duration: 180, difficulty: 'normal', side: 0, ...load('setup', {}) };
-const SOLO = !!window.GOLI_SOLO; // single-file build with no server
+const SOLO = !!window.GOLI_SOLO; // app build: online only once a server address is set
 let session = null, stats = null, screenName = '', myId = null, renderer = null;
 
 const input = createInput(canvas, { joystick: $('#joystick'), knob: $('#knob'), buttons: document.querySelectorAll('#pads button') });
-function applySettings() { audio.setVolume(settings.volume); input.state.dist = settings.dist; input.state.sensitivity = settings.sensitivity; }
+const hasServer = () => !SOLO || !!settings.server;
+function applySettings() {
+  audio.setVolume(settings.volume); input.state.dist = settings.dist;
+  if (settings.server) window.GOLI_SERVER = settings.server.replace(/^http/, 'ws') + '/ws';
+}
 applySettings();
 
 // ---------- tiny DOM helpers (textContent only, so names can never inject HTML) ----------
@@ -49,66 +53,73 @@ const net = createNet({
     if (m.type === 'welcome') { myId = m.id; stats = m.profile; if (screenName === 'profile') profileScreen(); }
     if (m.type === 'error') message('Sorry', m.message);
     if (m.type === 'room' && !session) lobby(m);
+    if (m.type === 'error_toast') alert(m.message);
     if (m.type === 'start') { save('inMatch', true); startOnline(m); }
     if (m.type === 'gone') { // we hold no seat on the server any more
       save('inMatch', false);
       if (session?.online) { endSession(); message('Match over', 'That match finished or your place expired while you were disconnected.'); }
     }
     if (m.type === 'snap' && session?.online) {
-      session.buffer.push({ at: performance.now(), s: m.s }); session.tags = m.tags; if (session.buffer.length > 30) session.buffer.shift();
+      session.buffer.push({ at: performance.now(), s: m.s }); session.cursors = m.cursors; if (session.buffer.length > 30) session.buffer.shift();
       if (m.you !== session.you) session.you = m.you;
       events(m.ev);
     }
-    if (m.type === 'result') { save('inMatch', false); stats = m.profile; results(m.score, m.stats, m.team, `Your goals ${m.goals} · assists ${m.assists} · rating ${m.delta >= 0 ? '+' : ''}${m.delta}`); }
+    if (m.type === 'result') { save('inMatch', false); stats = m.profile; results(m.score, m.stats, m.team, `${m.team_players.map(p => `${p.name} ${p.goals}G ${p.assists}A`).join(' · ')} — Your goals ${m.goals} · assists ${m.assists} · rating ${m.delta >= 0 ? '+' : ''}${m.delta}`); }
     if (m.type === 'leaderboard' && screenName === 'board') board(m.period, m.rows);
   },
 });
 
 // ---------- screens ----------
 // Icons are fixed strings from this file, never user text.
-const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ICONS = {
-  play: svg('<circle cx="12" cy="12" r="9"/><path d="m12 7.5 4 3-1.5 4.8h-5L8 10.500z"/><path d="M12 3v4.5M21 10.5h-5M17.5 19.500l-3-4.200M6.500 19.500l3-4.200M3 10.500h5"/>'),
-  friends: svg('<circle cx="8.5" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 6.5-6s6.500 2 6.500 6"/><path d="M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2.500.8 4 2.700 4 5.500"/>'),
-  custom: svg('<path d="M4 6h10M18 6h2M4 12h3M11 12h9M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
-  cup: svg('<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4.500 5M17 6h4c0 4-2 5-4.500 5M12 14v4M8 21h8M9 18h6"/>'),
-  board: svg('<path d="M4 20V11h4v9M10 20V4h4v16M16 20v-6h4v6M2 20h20"/>'),
-  profile: svg('<path d="m8 3-6 4 3 5 2-1v10h10V11l2 1 3-5-6-4c-1 3-7 3-8 0z"/>'),
-  settings: svg('<circle cx="12" cy="12" r="3.200"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900 7 7M17 17l2.100 2.100M19.100 4.900 17 7M7 17l-2.100 2.100"/>'),
+  match: svg('<circle cx="12" cy="12" r="9"/><path d="m12 8 4 3-1.5 4.5h-5L8 11zM12 3v5M21 11l-5 0M17.500 19l-3-3.500M6.500 19l3-3.500M3 11h5"/>'),
+  coop: svg('<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2.500.8 3.500 2.700 3.500 5.500"/>'),
+  cup: svg('<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H3.500c0 3 1.500 4.500 4 5M17 6h3.500c0 3-1.500 4.500-4 5M12 14v4M8 21h8M9.500 18h5"/>'),
 };
-function tile(icon, title, sub, fn, cls = '') {
-  const b = button('', fn, 'tile ' + cls);
-  b.append(el('span', { class: 'icon', innerHTML: ICONS[icon] }), el('span', { class: 'words' }, el('strong', {}, title), el('small', {}, sub)));
+function card(icon, title, sub, fn) {
+  const b = button('', fn, 'card-btn');
+  b.append(el('span', { class: 'icon', innerHTML: ICONS[icon] }), el('strong', {}, title), el('small', {}, sub));
   return b;
 }
 function menu() {
   net.close();
-  const chip = el('div', { class: 'chip' }, el('i', {}, String(profile.number)), el('span', {}, el('strong', {}, profile.name), el('small', {}, profile.kit.name)));
-  chip.firstChild.style.background = `linear-gradient(135deg, ${profile.kit.c1} 55%, ${profile.kit.c2} 55%)`;
+  const badge = el('i', {}, String(profile.number)); badge.style.borderColor = profile.kit.c1;
   show('menu',
-    el('header', { class: 'hero' }, el('div', { class: 'ball', innerHTML: ICONS.play }), el('h1', {}, 'GOLI', el('b', {}, '5')), el('p', { class: 'tag' }, 'The Streets Are Our Stadium'), chip),
-    el('nav', { class: 'tiles' },
-      !SOLO && tile('play', 'Play Now', 'Online match', quickMatch, 'main'),
-      !SOLO && tile('friends', 'Play With Friends', 'Room code', friends, 'blue'),
-      tile('play', SOLO ? 'Play Now' : 'Practice', '5v5 against the AI', () => setupScreen(SOLO ? 'Play Now' : 'Practice'), SOLO ? 'main' : ''),
-      tile('cup', 'Goli Cup', 'Win three in a row', tournament, 'gold'),
-      tile('custom', 'Custom Match', 'Your rules', () => setupScreen('Custom Match', true), 'blue'),
-      tile('profile', 'My Team', 'Kit and player', profileScreen, 'red'),
-      !SOLO && tile('board', 'Leaderboard', 'Top players', () => askBoard('all')),
-      tile('settings', 'Settings', 'Graphics, sound', settingsScreen, 'grey')));
+    el('header', { class: 'top' }, el('h1', {}, 'GOLI ', el('b', {}, '5')), el('div', { class: 'chip' }, el('span', {}, el('strong', {}, profile.name), el('small', {}, profile.kit.name)), badge)),
+    el('nav', { class: 'cards' },
+      card('match', 'Match', 'You against the AI', () => setupScreen('Match')),
+      card('coop', 'Co-op', '2v2 and 3v3 with friends', coopScreen),
+      card('cup', 'Goli Cup', 'Three-round knockout', tournament)),
+    el('footer', { class: 'dock' },
+      button('Custom match', () => setupScreen('Custom Match', true)), button('My team', profileScreen),
+      hasServer() && button('Leaderboard', () => askBoard('all')), button('Settings', settingsScreen)));
   ui.firstChild.classList.add('home');
 }
-const back = () => button('Back', menu);
+const back = () => button('Back', menu, 'ghost');
 function message(title, text) { show('message', el('h2', {}, title), el('p', { class: 'dim' }, text), back()); }
 
-function quickMatch() { show('matchmaking', el('h2', {}, 'Finding players'), el('div', { class: 'spin' }), back()); net.send({ type: 'quick' }); }
-
-function friends() {
+function coopScreen() {
+  if (!hasServer()) return serverScreen();
   const code = el('input', { placeholder: 'ROOM CODE', maxLength: 5, autocapitalize: 'characters' });
-  show('friends', el('h2', {}, 'Play with friends'),
-    button('Create private room', () => { net.send({ type: 'create', settings: setup }); }, 'primary'),
-    code, button('Join room', () => code.value.trim().length === 5 ? net.send({ type: 'join', code: code.value }) : code.focus()), back());
+  const set = (k, v) => { setup[k] = v; save('setup', setup); };
+  show('coop', el('h2', {}, 'Co-op'),
+    field('Players per side', select([[2, '2v2'], [3, '3v3']], setup.size === 2 ? 2 : 3, v => set('size', Number(v)))),
+    field('Play against', select([['friends', 'Other players'], ['ai', 'AI (all friends on one team)']], setup.opponent || 'friends', v => set('opponent', v))),
+    button('Create room', () => net.send({ type: 'create', settings: { ...setup, size: setup.size === 2 ? 2 : 3 } }), 'primary'),
+    el('div', { class: 'grid' }, code, button('Join', () => (code.value.trim().length === 5 ? net.send({ type: 'join', code: code.value }) : code.focus()))),
+    button('Quick match', () => quickMatch(setup.size === 2 ? 2 : 3)), back());
 }
+function serverScreen() {
+  const box = el('input', { value: settings.server, placeholder: 'goli5.onrender.com', autocapitalize: 'off' });
+  show('server', el('h2', {}, 'Online server'),
+    el('p', { class: 'dim' }, 'Co-op needs your GOLI 5 server. Enter its address once. Everyone playing together must use the same one.'),
+    box, button('Save', () => {
+      let url = box.value.trim().replace(/\/+$/, ''); if (url && !/^https?:\/\//.test(url)) url = 'https://' + url;
+      settings.server = url; save('settings', settings); applySettings(); url ? coopScreen() : menu();
+    }, 'primary'), back());
+}
+function quickMatch(size) { show('matchmaking', el('h2', {}, `Finding players · ${size}v${size}`), el('div', { class: 'spin' }), back()); net.send({ type: 'quick', size }); }
 
 const matchFields = change => [
   field('Pitch', select(Object.entries(MAPS), setup.map, v => change('map', v))),
@@ -118,17 +129,25 @@ const matchFields = change => [
 
 function lobby(room) {
   myId = room.you;
-  const me = room.members.find(m => m.id === room.you), host = room.host === room.you;
-  const team = t => el('div', { class: 'card' }, el('b', {}, t ? 'Away' : 'Home'), room.members.filter(m => m.team === t).map(m => el('div', {}, m.name + (m.id === room.host && !room.quick ? ' ★' : '') + (m.online ? '' : ' (reconnecting)'))));
-  show('lobby', el('h2', {}, room.quick ? 'Matchmaking' : 'Private room'),
-    room.quick ? el('p', { class: 'dim' }, `${room.members.length}/10 players · starts in ${room.countdown}s · AI fills empty places`) : el('div', { class: 'code' }, room.code),
-    !room.quick && button('Copy invite link', () => { const u = `${location.origin}${location.pathname}?room=${room.code}`; navigator.clipboard?.writeText(u).catch(() => prompt('Invite link', u)) ?? prompt('Invite link', u); }),
-    el('div', { class: 'grid' }, team(0), team(1)),
-    !room.quick && button('Switch team', () => net.send({ type: 'team', team: 1 - me.team })),
-    host && !room.quick && matchFields((k, v) => { setup[k] = v; save('setup', setup); net.send({ type: 'settings', settings: setup }); }),
-    !room.quick && !host && el('p', { class: 'dim' }, `${MAPS[room.settings.map]} · ${room.settings.duration / 60} min · ${room.settings.difficulty} AI. Waiting for the host.`),
+  const me = room.members.find(m => m.id === room.you), host = room.host === room.you, cfg = room.settings;
+  const change = (k, v) => { setup[k] = v; save('setup', setup); net.send({ type: 'settings', settings: { ...cfg, [k]: v } }); };
+  const side = t => {
+    const list = room.members.filter(m => m.team === t), vsAi = t === 1 && cfg.opponent === 'ai';
+    const rows = list.map(m => { const dot = el('i', { class: 'dot' }); dot.style.background = CURSOR_COLORS[m.color]; return el('div', { class: 'slot' }, dot, m.name + (m.id === room.host && !room.quick ? ' (host)' : '') + (m.online ? '' : ' · reconnecting')); });
+    while (!vsAi && rows.length < cfg.size) rows.push(el('div', { class: 'slot empty' }, 'Open'));
+    return el('div', { class: 'card' }, el('h3', {}, t ? 'Away' : 'Home'), vsAi ? el('div', { class: 'slot empty' }, 'AI team') : rows);
+  };
+  show('lobby', el('h2', {}, `${cfg.size}v${cfg.size} ${room.quick ? 'matchmaking' : 'co-op room'}`),
+    room.quick ? el('p', { class: 'dim' }, `Starts in ${room.countdown}s. AI covers empty places.`) : el('div', { class: 'code' }, room.code),
+    el('div', { class: 'grid' }, side(0), side(1)),
+    !room.quick && cfg.opponent === 'friends' && button('Switch side', () => net.send({ type: 'team', team: 1 - me.team })),
+    host && !room.quick && [
+      field('Players per side', select([[2, '2v2'], [3, '3v3']], cfg.size, v => change('size', Number(v)))),
+      field('Play against', select([['friends', 'Other players'], ['ai', 'AI']], cfg.opponent, v => change('opponent', v))),
+      matchFields((k, v) => change(k, v))],
+    !room.quick && !host && el('p', { class: 'dim' }, `${MAPS[cfg.map]} · ${cfg.duration / 60} min. Waiting for the host.`),
     host && !room.quick && button('Start match', () => net.send({ type: 'start' }), 'primary'),
-    button('Leave', menu));
+    button('Leave', menu, 'ghost'));
 }
 
 function setupScreen(title, custom) {
@@ -185,7 +204,8 @@ function settingsScreen() {
   const range = (k, min, max, step) => el('input', { type: 'range', min, max, step, value: settings[k], oninput: e => set(k, Number(e.target.value)) });
   show('settings', el('h2', {}, 'Settings'),
     field('Graphics', select([['low', 'Low (mobile performance)'], ['medium', 'Medium'], ['high', 'High']], settings.quality, v => set('quality', v))),
-    field('Volume', range('volume', 0, 1, 0.05)), field('Camera distance', range('dist', 5, 18, 1)), field('Camera speed', range('sensitivity', 0.3, 2.5, 0.1)), back());
+    field('Volume', range('volume', 0, 1, 0.05)), field('Camera zoom (left is closer)', range('dist', 5, 18, 1)),
+    SOLO && button('Online server address', serverScreen), back());
 }
 
 // ---------- match ----------
@@ -203,7 +223,7 @@ async function begin(meta, next) {
     return message('3D could not start', 'Your browser needs WebGL, and the Three.js files must be reachable.');
   }
   ui.hidden = true; hud.hidden = false;
-  input.reset(); input.state.enabled = true; input.state.yaw = session.you < 5 ? 0 : Math.PI;
+  input.reset(); input.state.enabled = true;
   $('#t0').textContent = meta.kits[0].name; $('#t1').textContent = meta.kits[1].name;
   $('#c0').style.background = meta.kits[0].c1; $('#c1').style.background = meta.kits[1].c1;
   audio.unlock(); audio.ambience(true);
@@ -218,13 +238,13 @@ function startLocal(cfg) {
   kits[1] = awayKit(kits[0], kits[1]);
   const players = Array.from({ length: 10 }, (_, i) => ({ name: BOT_NAMES[i], number: i % 5 + 1, accessory: 'none', bot: true }));
   players[you] = { ...profile, bot: false };
-  begin({ settings: cfg, kits, players }, { online: false, match, you, cfg });
+  begin({ settings: cfg, kits, players, humans: [{ color: 0, name: profile.name }] }, { online: false, match, you, cfg });
 }
 
 function startOnline(m) {
   if (m.resumed && session?.online) { session.you = m.you; return; }
-  const meta = { settings: m.settings, kits: m.kits, players: m.players };
-  begin(meta, { online: true, you: m.you });
+  const meta = { settings: m.settings, kits: m.kits, players: m.players, humans: m.humans };
+  begin(meta, { online: true, you: m.you, color: m.color });
 }
 
 function endSession() {
@@ -275,6 +295,24 @@ function interpolated(buf) {
   return { ...b.s, ball: b.s.ball.map((v, j) => mix(a.s.ball[j], v)), p: b.s.p.map((p, n) => { const o = a.s.p[n]; return [mix(o[0], p[0]), mix(o[1], p[1]), p[2], p[3], p[4], p[5], p[6]]; }) };
 }
 
+// Buttons change with the situation: on the ball, supporting, or defending.
+function controls(view) {
+  const you = session.you, has = view.owner === you, ours = view.owner >= 0 && !has && (view.owner < 5) === (you < 5);
+  const set = (id, act, text) => { const b = $(id); if (b.dataset.act !== act) b.dataset.act = act; if (b.textContent !== text) b.textContent = text; b.classList.toggle('off', !act); };
+  if (has) { set('#bA', 'shoot', 'Shoot'); set('#bB', 'pass', 'Pass'); set('#bC', 'through', 'Through'); }
+  else if (ours) { set('#bA', 'call', 'Call'); set('#bB', 'switch', 'Switch'); set('#bC', '', ''); }
+  else { set('#bA', 'tackle', 'Tackle'); set('#bB', 'switch', 'Switch'); set('#bC', '', ''); }
+}
+function radar(view) {
+  const g = $('#radar').getContext('2d'), X = x => 100 + x * 4.6, Z = z => 65 + z * 4.6;
+  g.clearRect(0, 0, 200, 130); g.fillStyle = '#0009'; g.fillRect(X(-20), Z(-13), 184, 119.600);
+  g.strokeStyle = '#fff6'; g.lineWidth = 1; g.strokeRect(X(-20), Z(-13), 184, 119.600); g.beginPath(); g.moveTo(100, Z(-13)); g.lineTo(100, Z(13)); g.stroke();
+  const dot = (x, z, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(X(x), Z(z), r, 0, 7); g.fill(); };
+  view.p.forEach((p, i) => dot(p[0], p[1], 4, session.meta.kits[i < 5 ? 0 : 1].c1));
+  for (const [slot, color, online] of view.cursors || []) if (online) { g.strokeStyle = CURSOR_COLORS[color]; g.lineWidth = 2.500; g.beginPath(); g.arc(X(view.p[slot][0]), Z(view.p[slot][1]), 6, 0, 7); g.stroke(); }
+  dot(view.ball[0], view.ball[2], 3, '#fff');
+}
+
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
@@ -299,14 +337,16 @@ function frame(now) {
     view = snapshot(m);
     if (m.phase === 'ended') return results(m.score, m.stats, session.you < 5 ? 0 : 1);
   }
-  view.scoringTeam = session.scoringTeam; view.tags = session.tags;
-  renderer.render(view, session.you, input.state.yaw, input.state.dist, dt);
+  view.scoringTeam = session.scoringTeam; view.cursors = session.online ? session.cursors : [[session.you, 0, 1]];
+  renderer.render(view, session.you, input.state.dist, dt);
+  controls(view); radar(view);
   const t = Math.ceil(view.time);
   $('#score').textContent = view.score.join(' - ');
   $('#clock').textContent = view.golden ? 'GOLDEN' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
-  $('#who').textContent = `${session.meta.players[session.you].name}${session.you % 5 ? '' : ' (keeper)'}${view.owner === session.you ? ' ⚽' : ''}`;
+  const mineName = session.meta.players[session.you];
+  $('#who').textContent = mineName.bot ? `${mineName.name} · ${mineName.number}` : mineName.name;
   const mine = view.taker === session.you && view.phase !== 'goal';
-  $('#prompt').textContent = mine ? (matchMedia('(pointer: coarse)').matches ? 'Your kick — tap Pass or Shoot' : 'Your kick — click to lock the mouse, then click to shoot or right-click to pass') : '';
+  $('#prompt').textContent = mine ? (matchMedia('(pointer: coarse)').matches ? 'Your kick · Pass or Shoot' : 'Your kick · right-click to pass, click to shoot') : '';
   $('#stamina i').style.width = view.p[session.you][5] * 100 + '%';
   $('#power i').style.width = input.power() * 100 + '%';
 }
@@ -315,4 +355,4 @@ requestAnimationFrame(frame);
 const invite = new URLSearchParams(location.search).get('room');
 menu();
 if (load('inMatch', false)) net.send({ type: 'leaderboard' }); // reconnect and take our seat back
-else if (invite) { friends(); net.send({ type: 'join', code: invite.slice(0, 5) }); history.replaceState(null, '', location.pathname); }
+else if (invite) { coopScreen(); net.send({ type: 'join', code: invite.slice(0, 5) }); history.replaceState(null, '', location.pathname); }

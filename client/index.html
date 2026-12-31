@@ -14,22 +14,23 @@
 
 <div id="hud" hidden>
   <div id="board"><i id="c0"></i><span id="t0"></span><b id="score">0 - 0</b><span id="t1"></span><i id="c1"></i><em id="clock">3:00</em></div>
-  <button id="quit">✕ Leave</button>
+  <button id="quit">Leave</button>
   <div id="notice"></div>
-  <div id="who"></div>
   <div id="prompt"></div>
-  <div class="bar" id="stamina"><i></i></div>
-  <div class="bar" id="power"><i></i></div>
-  <div id="help">WASD move · Mouse camera · Click shoot (hold for power) · Right-click pass · Q through · Shift sprint · Space tackle · Tab switch · Esc frees mouse</div>
+  <div id="status">
+    <div id="who"></div>
+    <div class="bar" id="stamina"><i></i></div>
+    <div class="bar" id="power"><i></i></div>
+    <canvas id="radar" width="200" height="130"></canvas>
+  </div>
+  <div id="help">WASD move · Click shoot (hold) · Right-click pass · Q through · E call for ball · Shift sprint · Space tackle · Tab switch</div>
   <div id="touch">
     <div id="joystick"><div id="knob"></div></div>
     <div id="pads">
-      <button data-act="switch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg><span>Switch</span></button>
-      <button data-act="through"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 7 7-7 7M13 5l7 7-7 7"/></svg><span>Through</span></button>
-      <button data-act="tackle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-9 12h7l-1 8 9-12h-7z"/></svg><span>Tackle</span></button>
-      <button data-act="sprint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7M5 19l7-7 7 7"/></svg><span>Sprint</span></button>
-      <button data-act="pass"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h16m-6-7 7 7-7 7"/></svg><span>Pass</span></button>
-      <button data-act="shoot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m12 8 4 3-1.500 4.500h-5L8 11z"/></svg><span>Shoot</span></button>
+      <button id="bA" data-act="shoot">Shoot</button>
+      <button id="bB" data-act="pass">Pass</button>
+      <button id="bC" data-act="through">Through</button>
+      <button id="bD" data-act="sprint">Sprint</button>
     </div>
   </div>
 </div>
