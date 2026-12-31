@@ -60,12 +60,12 @@ h1{font-size:28px;letter-spacing:2px}h1 b{color:var(--accent)}
 #quit{position:absolute;top:8px;right:max(10px,env(safe-area-inset-right));pointer-events:auto;padding:5px 12px;font-size:12px;background:#0d1219b3}
 #notice{position:absolute;top:22%;width:100%;text-align:center;font-size:clamp(24px,8vh,48px);letter-spacing:3px;text-shadow:0 2px 12px #000c}
 #notice:not(:empty){animation:in .25s ease-out}
-#prompt{position:absolute;top:36%;width:100%;text-align:center;font-weight:500;text-shadow:0 1px 6px #000}
+#prompt{position:absolute;top:13%;width:100%;text-align:center;font-weight:500;text-shadow:0 1px 6px #000}
 #status{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:150px;display:flex;flex-direction:column;gap:3px;align-items:center}
 #who{font-size:12px;font-weight:500;text-shadow:0 1px 4px #000;white-space:nowrap}
 .bar{width:100%;height:3px;background:#0008}.bar i{display:block;height:100%;width:0;background:var(--accent)}
 #power i{background:#ffc53d}
-#radar{width:150px;height:97px;opacity:.85}
+#radar{width:118px;height:77px;opacity:.8}
 #help{position:absolute;top:44px;width:100%;text-align:center;font-size:11px;color:#fffa;text-shadow:0 1px 4px #000}
 #touch{display:none}
 @media (pointer:coarse){

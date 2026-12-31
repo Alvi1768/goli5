@@ -187,7 +187,7 @@ export function createRenderer(canvas, quality) {
     const m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
     const r = mesh(new THREE.RingGeometry(0.62, 0.8, 28), m, 0, 0.03, 0, g); r.rotation.x = -Math.PI / 2;
     const arrow = mesh(new THREE.ConeGeometry(0.22, 0.34, 3), m, 0, 2.35, 0, g); arrow.rotation.x = Math.PI;
-    const tag = label(name, color); tag.position.y = 2.85; g.add(tag);
+    const tag = label(name, color); tag.position.y = 2.95; tag.scale.set(3.8, 0.95, 1); g.add(tag);
     g.visible = false; scene.add(g); return g;
   }
 
@@ -201,7 +201,7 @@ export function createRenderer(canvas, quality) {
 
   function resize() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 62 : 34; camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 66 : 39; camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize);
 
@@ -256,7 +256,7 @@ export function createRenderer(canvas, quality) {
       const narrow = camera.aspect < 1, reach = narrow ? 4 : 11;
       const fx = clamp(clamp(bx * 0.75 + me[0] * 0.25, me[0] - reach, me[0] + reach), -14, 14), fz = bz * 0.6 + me[1] * 0.4;
       const d = 15 + dist * 0.9;
-      const want = new THREE.Vector3(fx, d * 0.62, d * 0.8 + fz * 0.3), aim = new THREE.Vector3(fx, 0, fz * 0.45);
+      const want = new THREE.Vector3(fx, d * 0.62, d * 0.8 + fz * 0.3), aim = new THREE.Vector3(fx, 0, fz * 0.65 + 1);
       const k = first ? 1 : 1 - Math.exp(-5 * dt); first = false;
       camPos.lerp(want, k); look.lerp(aim, k);
       camera.position.copy(camPos); camera.lookAt(look);
