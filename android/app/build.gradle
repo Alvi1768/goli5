@@ -9,5 +9,7 @@ android {
         versionCode Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
         versionName '0.1'
     }
+    // Every build must be signed with the same key, or Android refuses to update the app.
+    signingConfigs { debug { storeFile rootProject.file('../signing/debug.keystore'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
