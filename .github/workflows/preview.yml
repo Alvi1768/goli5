@@ -1,0 +1,22 @@
+name: 3D preview
+on:
+  push:
+    branches: [preview]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install && npm install --no-save playwright-core
+      - run: node scripts/preview.mjs
+      - name: Save screenshots to the shots branch
+        run: |
+          cd shots
+          git init -q && git checkout -qb shots
+          git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "3D preview"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots
