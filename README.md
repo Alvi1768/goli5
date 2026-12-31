@@ -19,9 +19,19 @@ To play on a phone on the same Wi-Fi, open `http://<computer-ip>:3000`.
     tests/             engine and multiplayer tests
 
 ## Controls
-Desktop: click once to lock the mouse (Esc frees it). WASD move, mouse camera, left click shoot (hold for power),
-right click pass, Q through pass, Shift sprint, Space tackle or keeper dive, Tab switch, wheel zoom.
-Touch: left joystick, right buttons, swipe the pitch to turn the camera.
+Side-on broadcast camera; directions are screen directions.
+Desktop: WASD move, left click shoot (hold for power), right click pass, Q through pass, E call for the ball,
+Shift sprint, Space tackle, Tab switch, wheel zoom.
+Touch: left joystick; the right buttons change with play (Shoot/Pass/Through, Call/Switch, or Tackle/Switch) plus Sprint.
+Shots go at goal; hold up or down on the stick to pick the corner.
+
+## Co-op (2v2 and 3v3)
+Two or three people share one five-a-side team, against other people or the AI. Each has a coloured cursor, nobody can
+take a teammate's player, control follows your pass to an AI teammate, and Call asks an AI holder for the ball.
+It needs the online server. In the APK, enter its address under Co-op.
+
+## Put the server online
+Open https://render.com/deploy?repo=https://github.com/Alvi1768/goli5 (uses `render.yaml`).
 
 ## Testing
     npm test
@@ -48,6 +58,7 @@ The server serves the client too, so one Node host with WebSocket support is eno
 
 Only online matches are recorded, by the server. Rating starts at 1000: Elo result plus a capped bonus for goals,
 assists and clean sheets; matches without human opponents count 30%.
+The 3D pitches are rendered on CI by pushing to the `preview` branch (screenshots land on the `shots` branch).
 
 ## Differences from the brief
 - **Physics** is a small purpose-built engine, not Rapier/Cannon-es.
@@ -60,5 +71,5 @@ assists and clean sheets; matches without human opponents count 30%.
 
 ## Android APK
 GitHub Actions (`.github/workflows/apk.yml`) builds an offline APK on every push to `main` and attaches it to a release.
-It contains practice, custom matches and the cup; online play is not in the APK yet.
+Matches and the cup work offline; co-op connects to your server.
 It is a debug build: remove the old app before installing a newer one.
