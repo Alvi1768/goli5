@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createMatch, step, shoot, pass, FIELD, DT, snapshot } from '../shared/sim.js';
+import { createMatch, step, autoSwitch, shoot, pass, FIELD, DT, snapshot } from '../shared/sim.js';
 const run = (m, s, inputs = {}) => { for (let i = 0; i < s / DT; i++) step(m, typeof inputs === 'function' ? inputs() : inputs); };
 const openPlay = () => { const m = createMatch(); m.phase = 'play'; m.taker = -1; m.owner = -1; for (const p of m.players) { p.x = -5 + p.i; p.z = 11; p.noPick = 99; } return m; };
 const test = (name, fn) => { fn(); console.log('ok -', name); };
@@ -39,6 +39,15 @@ test('AI holder passes to the teammate who calls', () => {
   a.x = -6; a.z = 0; c.x = 4; c.z = 5; a.noPick = c.noPick = 0; m.owner = 1; a.think = 9; Object.assign(m.ball, { x: -5.3, z: 0 });
   step(m, { 3: { actions: [{ t: 'call' }] } }); step(m, { 3: {} });
   assert.equal(m.receiver, 3); run(m, 1.2, { 3: {} }); assert.equal(m.owner, 3);
+});
+test('auto switch: to the ball winner, to the closest defender, never onto another human', () => {
+  const m = openPlay(), P = m.players; Object.assign(m.ball, { x: 0, z: 0 });
+  P.forEach(q => { q.x = 15; q.z = 10; }); P[1].x = -12; P[2].x = 1; P[2].z = 0;
+  m.owner = 3; assert.equal(autoSwitch(m, 1, [], {}), 3);
+  m.owner = 7; assert.equal(autoSwitch(m, 1, [], {}), 2);
+  assert.equal(autoSwitch(m, 1, [2], {}) === 2, false);
+  assert.equal(autoSwitch(m, 1, [], { wait: 2 }), 1);
+  m.owner = 1; assert.equal(autoSwitch(m, 1, [], {}), 1);
 });
 for (const difficulty of ['easy', 'normal', 'hard']) {
   test(`full AI match, ${difficulty}: ends, stays finite, plays football`, () => {

@@ -73,7 +73,7 @@ const hs = await h.next('start'), ms = await pal.next('start');
 assert.deepEqual([hs.you, ms.you], [4, 3]); assert.notEqual(hs.color, ms.color); ok('2v2 co-op puts both friends on one team, and no third');
 const coop = app.rooms.rooms.get(cr.code), mm = coop.match;
 pal.log.length = 0;
-mm.phase = 'play'; mm.taker = -1; mm.owner = 1; mm.players[1].think = 9; mm.players.forEach((q, i) => { q.x = -8 + i; q.z = 11; }); Object.assign(mm.players[1], { x: -6, z: 0 }); Object.assign(mm.players[3], { x: 4, z: 5 }); Object.assign(mm.ball, { x: -5.3, z: 0, vx: 0, vz: 0 });
+mm.phase = 'play'; mm.taker = -1; mm.owner = 0; mm.players[0].hold = 0; mm.players.forEach((q, i) => { q.x = -8 + i; q.z = 11; }); Object.assign(mm.players[0], { x: -18, z: 0 }); Object.assign(mm.players[3], { x: 4, z: 5 }); Object.assign(mm.ball, { x: -17.3, z: 0, vx: 0, vz: 0 });
 pal.send({ type: 'input', actions: [{ t: 'call' }] });
 const seen = []; for (let i = 0; i < 40; i++) { await sleep(10); seen.push([mm.phase, mm.owner, mm.passFrom, mm.receiver, coop.members.map(x => x.slot).join('.')].join(' ')); if (mm.receiver === 3 || mm.owner === 3) break; }
 assert(mm.receiver === 3 || mm.owner === 3, seen.join(' | ')); ok('a call for the ball reaches the server');

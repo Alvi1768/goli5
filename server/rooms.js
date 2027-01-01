@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { createMatch, step, snapshot, switchTarget, followPass, DT, DIFFICULTY } from '../shared/sim.js';
+import { createMatch, step, snapshot, switchTarget, followPass, autoSwitch, DT, DIFFICULTY } from '../shared/sim.js';
 import { MAPS, DEFAULT_KITS, BOT_NAMES, awayKit } from '../shared/kits.js';
 
 const ROLE_ORDER = [4, 3, 1, 2, 0]; // the keeper is the last slot a human gets
@@ -114,7 +114,10 @@ export function createRooms(store, { quickWait = 15, holdSeconds = 60 } = {}) {
       if (mem.slot === e.assist) mem.assists++;
     }
     room.events.push(...m.events.splice(0));
-    for (const mem of room.members) if (mem.client) mem.slot = followPass(m, mem.slot, taken(room, mem));
+    const here = room.members.filter(mem => mem.client);
+    for (const mem of here) mem.slot = followPass(m, mem.slot, taken(room, mem));
+    const toBall = mem => Math.hypot(m.players[mem.slot].x - m.ball.x, m.players[mem.slot].z - m.ball.z);
+    for (const mem of here.sort((a, b) => toBall(a) - toBall(b))) mem.slot = autoSwitch(m, mem.slot, taken(room, mem), mem); // nearest friend first
     if (++room.ticks % 3 === 0 || m.phase === 'ended') {
       const s = snapshot(m), ev = room.events.splice(0);
       room.members.forEach(mem => send(mem, { type: 'snap', s, ev, you: mem.slot, cursors: room.members.map(x => [x.slot, x.color, x.client ? 1 : 0]) }));
@@ -164,7 +167,7 @@ export function createRooms(store, { quickWait = 15, holdSeconds = 60 } = {}) {
         const num = v => (Number.isFinite(v) ? Math.max(-10, Math.min(10, v)) : 0);
         mem.input = { mx: num(msg.mx), mz: num(msg.mz), aim: Number.isFinite(msg.aim) ? num(msg.aim) : undefined, sprint: !!msg.sprint }; mem.inputAt = Date.now();
         for (const a of Array.isArray(msg.actions) ? msg.actions.slice(0, 3) : []) {
-          if (a?.t === 'switch') { if (room.match.owner !== mem.slot) { const next = switchTarget(room.match, mem.slot); if (!taken(room, mem).includes(next)) mem.slot = next; } }
+          if (a?.t === 'switch') { if (room.match.owner !== mem.slot) { const next = switchTarget(room.match, mem.slot); if (!taken(room, mem).includes(next)) { mem.slot = next; mem.wait = 2; } } }
           else if (['shoot', 'pass', 'through', 'tackle', 'call'].includes(a?.t) && mem.actions.length < 3) mem.actions.push({ t: a.t, power: num(a.power) });
         }
         return;

@@ -204,6 +204,8 @@ function keeper(m, p, dt, cfg) {
   const d = attackDir(p.team), own = -FIELD.hl * d, b = m.ball;
   if (m.owner === p.i) {
     p.hold += dt; move(m, p, 0, 0, false, dt, 1); p.dir = d > 0 ? 0 : Math.PI;
+    const call = m.calls[p.team];
+    if (call && (m.phase === 'play' || m.phaseT <= 0)) { m.calls[p.team] = null; return void pass(m, p, p.dir, false, m.players[call.by]); }
     if (p.hold > 0.9 && (m.phase === 'play' || m.phaseT <= 0)) pass(m, p, p.dir + (rnd(m) - 0.5));
     return;
   }
@@ -460,4 +462,19 @@ export function followPass(m, slot, taken = []) {
   if (m.passFrom !== slot || r < 0) return slot;
   const q = m.players[r];
   return !q.human && !taken.includes(r) && q.role !== 0 && q.team === m.players[slot].team ? r : slot;
+}
+
+// Automatic cursor change. In attack it goes to the teammate on the ball; in defence to the one
+// best placed to reach it. cursor.wait blocks it for a moment after a manual switch.
+export function autoSwitch(m, slot, taken, cursor, dt = DT) {
+  cursor.wait = Math.max(0, (cursor.wait || 0) - dt);
+  const me = m.players[slot], o = m.owner >= 0 ? m.players[m.owner] : null;
+  const free = q => q.team === me.team && q.role !== 0 && !taken.includes(q.i);
+  if (o && o.team === me.team) return o.i !== slot && free(o) && !o.human ? o.i : slot;
+  if (cursor.wait > 0 || me.tackleT > 0 || (!o && m.receiver >= 0 && m.players[m.receiver].team === me.team)) return slot;
+  const bx = m.ball.x + m.ball.vx * 0.3, bz = m.ball.z + m.ball.vz * 0.3, far = q => hyp(q.x - bx, q.z - bz);
+  let best = me, bd = far(me) - 3; // only move for a clearly better player
+  for (const q of m.players) if (q.i !== slot && free(q) && !q.human && far(q) < bd) { best = q; bd = far(q); }
+  if (best !== me) cursor.wait = 0.6;
+  return best.i;
 }

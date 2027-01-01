@@ -1,4 +1,4 @@
-import { createMatch, step, snapshot, switchTarget, followPass, DT } from '/shared/sim.js';
+import { createMatch, step, snapshot, switchTarget, followPass, autoSwitch, DT } from '/shared/sim.js';
 import { MAPS, DEFAULT_KITS, BOT_NAMES, PATTERNS, ACCESSORIES, cleanProfile, awayKit, CURSOR_COLORS } from '/shared/kits.js';
 import { createNet } from './net.js';
 import { createInput } from './input.js';
@@ -329,10 +329,11 @@ function frame(now) {
     while (session.acc >= DT && m.phase !== 'ended') {
       session.acc -= DT;
       const cmd = input.read(); // one-shot actions are handed to exactly one tick
-      if (cmd.actions.some(a => a.t === 'switch') && m.owner !== session.you) session.you = switchTarget(m, session.you);
+      if (cmd.actions.some(a => a.t === 'switch') && m.owner !== session.you) { session.you = switchTarget(m, session.you); session.cursor = { wait: 2 }; }
       step(m, { [session.you]: cmd });
       events(m.events.splice(0));
       session.you = followPass(m, session.you);
+      session.you = autoSwitch(m, session.you, [], session.cursor ||= {});
     }
     view = snapshot(m);
     if (m.phase === 'ended') return results(m.score, m.stats, session.you < 5 ? 0 : 1);
