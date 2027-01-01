@@ -178,7 +178,7 @@ export function createRenderer(canvas, quality) {
       });
       for (const x of [-20, -7, 7, 20]) { cyl(0.13, 7, 0x6f6f6f, x, 3.5, -(hw + 3.2)); box(0.1, 0.1, 1.6, 0x444444, x, 6.6, -(hw + 3.2)); box(0.5, 0.35, 0.3, 0x777777, x, 5.6, -(hw + 3.2)); }
       for (const [y, dz] of [[6.6, 2.6], [6.3, 3.3], [6.0, 3.9], [5.4, 3.0]]) box(48, 0.03, 0.03, 0x111111, 0, y, -(hw + dz));
-      flag(-14.5, -(hw + 7)); flag(14.5, -(hw + 7)); bunting(3.6, -(hw + 3));
+      flag(-14.5, -(hw + 7)); flag(14.5, -(hw + 7));
     },
     village() { // paddy, pond with a boat, tin-roof homes, haystacks, cows, palms
       const paddy = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#86b83f'; g.fillRect(0, 0, w, h); g.fillStyle = '#c7d455'; for (let y = 4; y < h; y += 10) for (let x = 3; x < w; x += 7) g.fillRect(x, y, 2, 6); }, [14, 8]);
