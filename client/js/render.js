@@ -163,13 +163,13 @@ export function createRenderer(canvas, quality) {
         for (let y = 0; y < h; y += 16) for (let x = (y / 16 % 2) * -16; x < w; x += 32) g.fillRect(x + 1, y + 1, 30, 14);
       }, [18, 1]));
       for (const [text, x] of [['গলি ফাইভ', -9], ['এখানে পোস্টার লাগাবেন না', 9]]) sign(text, 6, 0.8, '#f1ead8', '#a11d2b', x, 0.65, -(hw + 2.42));
-      road(-(hw + 5), 0x4a4a4e);
-      traffic(rickshaw(-20, -(hw + 4.2), 0), 1.6); traffic(rickshaw(6, -(hw + 4.2), 0, 0x7b2cbf), 1.6); traffic(cng(14, -(hw + 6), Math.PI), -2.6);
+      road(-(hw + 4.3), 0x4a4a4e);
+      traffic(rickshaw(-20, -(hw + 3.7), 0), 1.6); traffic(rickshaw(6, -(hw + 3.7), 0, 0x7b2cbf), 1.6); traffic(cng(14, -(hw + 5.1), Math.PI), -2.6);
       rickshaw(-25, 4, 1.4, 0x0077b6); cng(25, -5, -1.7);
       const shops = ['রহিম চা স্টল', 'মুদি দোকান', 'বিসমিল্লাহ হোটেল', 'ফুচকা ঘর', 'মোবাইল রিচার্জ', 'সেলুন', 'ভাই ভাই স্টোর'];
       const colors = [0xc97b63, 0x8fb8ad, 0xe3c16f, 0xb3a1c9, 0x9ab77a, 0xd8d2c4];
       shops.forEach((name, i) => {
-        const x = -27 + i * 9, z = -(hw + 9.5), h = 5 + (i * 7 % 3) * 1.6;
+        const x = -27 + i * 9, z = -(hw + 7.6), h = 5 + (i * 7 % 3) * 1.6;
         building(x, z - 1.2, 8, h, 3.4, colors[i % colors.length]);
         sign(name, 6, 0.95, ['#0f5f46', '#b5172c', '#1d4e89'][i % 3], '#ffffff', x, 2.45, z + 0.9);
         box(6.4, 0.08, 1.3, tin(i % 2 ? '#8d99a3' : '#b7553f'), x, 1.85, z + 1.1);
@@ -369,7 +369,7 @@ export function createRenderer(canvas, quality) {
       const narrow = camera.aspect < 1, reach = narrow ? 4 : 11;
       const fx = clamp(clamp(bx * 0.75 + me[0] * 0.25, me[0] - reach, me[0] + reach), -14, 14), fz = bz * 0.6 + me[1] * 0.4;
       const d = 15 + dist * 0.9;
-      const want = new THREE.Vector3(fx, d * 0.62, d * 0.8 + fz * 0.3), aim = new THREE.Vector3(fx, 0, fz * 0.65 - 0.8);
+      const want = new THREE.Vector3(fx, d * 0.53, d * 0.84 + fz * 0.3), aim = new THREE.Vector3(fx, 0, fz * 0.65 - 2);
       const k = first ? 1 : 1 - Math.exp(-5 * dt); first = false;
       camPos.lerp(want, k); look.lerp(aim, k);
       camera.position.copy(camPos); camera.lookAt(look);
